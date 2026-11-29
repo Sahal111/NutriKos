@@ -14,7 +14,9 @@ const NAV = [
   { href: "/bahan-sisa", label: "Cek Bahan Sisa", icon: "kitchen" },
   { href: "/belanja", label: "Daftar Belanja", icon: "shopping_cart" },
   { href: "/gizi", label: "Gizi Mingguan", icon: "pie_chart" },
-  { href: "/profil-kos", label: "Profil Kos", icon: "settings" },
+  { href: "/riwayat-menu", label: "Riwayat Menu", icon: "history" },
+  { href: "/pengaturan", label: "Pengaturan", icon: "settings" },
+  { href: "/profil-kos", label: "Profil Kos", icon: "home_work" },
   { href: "/profil", label: "Profil Saya", icon: "person" },
 ];
 
