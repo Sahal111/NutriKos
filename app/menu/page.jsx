@@ -34,6 +34,18 @@ const FILTERS = [
   "Cepat (< 15 mnt)",
 ];
 
+const SLOT_DARI_LABEL = {
+  Sarapan: "pagi",
+  "M. Siang": "siang",
+  "M. Malam": "malam",
+};
+const SORTS = {
+  hemat: (a, b) => b.protein / b.harga - a.protein / a.harga, // protein per rupiah
+  murah: (a, b) => a.harga - b.harga,
+  protein: (a, b) => b.protein - a.protein,
+  cepat: (a, b) => a.waktu - b.waktu,
+};
+
 export default function MenuPage() {
   const router = useRouter();
   const {
@@ -60,8 +72,21 @@ export default function MenuPage() {
   const [filter, setFilter] = useState("Semua");
   const [toast, setToast] = useState("");
   // Kontrol template yang belum punya logika: hanya tampilan.
-  const [budgetPorsi, setBudgetPorsi] = useState("12.000");
-  const [waktuMakan, setWaktuMakan] = useState("M. Siang");
+  // const [budgetPorsi, setBudgetPorsi] = useState("12.000");
+  const [budgetInput, setBudgetInput] = useState("");
+  useEffect(() => {
+    setBudgetInput(String(profile.budget ?? ""));
+  }, [profile.budget]);
+  const simpanBudget = (nilai) => {
+    const n = Math.min(
+      100000,
+      Math.max(10000, Number(String(nilai).replace(/\D/g, "")) || 0),
+    );
+    setProfile({ budget: n });
+    setBudgetInput(String(n));
+  };
+  const [waktuMakan, setWaktuMakan] = useState(null);
+  const [urut, setUrut] = useState("hemat");
   const [prefUI, setPrefUI] = useState({});
   const [tambahStokOpen, setTambahStokOpen] = useState(false);
   const [stokBaru, setStokBaru] = useState("");
@@ -110,9 +135,14 @@ export default function MenuPage() {
   const hemat = Math.max(0, Math.round((1 - total / profile.budget) * 100));
 
   // Pilihan resep lain untuk filter di halaman
-  const pilihan = semua.filter(
-    (r) => cocokFilter(r, filter) && !plan.includes(r.id),
-  );
+ const pilihan = semua
+   .filter(
+     (r) =>
+       cocokFilter(r, filter) &&
+       !plan.includes(r.id) &&
+       (!waktuMakan || r.slot === SLOT_DARI_LABEL[waktuMakan]),
+   )
+   .sort(SORTS[urut]);
 
   // AI Recommendation
   const tanyaAI = async () => {
@@ -132,7 +162,7 @@ export default function MenuPage() {
         sumber: "aturan",
       });
       setModalAIOpen(true);
-      showToast("✨ Rekomendasi cerdas berhasil dibuat!");
+      showToast("AI sedang tidak tersedia, menu disusun dengan mode aturan.");
     }
     setLoading(false);
   };
@@ -197,7 +227,11 @@ export default function MenuPage() {
   // Daftar kandidat resep untuk modal edit (diutamakan slot sama atau semua yang cocok)
   const kandidatResep = !resepAktif
     ? semua
-    : semua.filter((r) => cocokFilter(r, filterModal));
+    : semua.filter(
+        (r) =>
+          cocokFilter(r, filterModal) &&
+          (r.id === resepAktif.id || !plan.includes(r.id)),
+      );
 
   const sisaBujet = profile.budget - total;
   const resepPlan = plan.map((id) => getRecipe(id)).filter(Boolean);
@@ -212,11 +246,20 @@ export default function MenuPage() {
   const pakaiFilter = (nama) => setFilter(filter === nama ? "Semua" : nama);
   // Chip template yang belum punya logika: hanya tampilan (aktif/nonaktif)
   const togglePref = (k) => setPrefUI((s) => ({ ...s, [k]: !s[k] }));
+
+  const toggleAlat = (a) => {
+    const sekarang = profile.alat || [];
+    setProfile({
+      alat: sekarang.includes(a)
+        ? sekarang.filter((x) => x !== a)
+        : [...sekarang, a],
+    });
+  };
+
   const resetForm = () => {
     setFilter("Semua");
     setPrefUI({});
-    setBudgetPorsi("12.000");
-    setWaktuMakan("M. Siang");
+    setWaktuMakan(null);
   };
 
   const submitStok = (e) => {
@@ -315,7 +358,7 @@ export default function MenuPage() {
           {/* Form Field 1: Anggaran Makan */}
           <div className="flex flex-col gap-2">
             <label className="flex items-center justify-between font-label-prominent text-label-prominent text-text-primary">
-              <span>Anggaran Makan (Per Porsi)</span>
+              <span>Anggaran Makan (Per Hari)</span>
               <span className="rounded-full bg-primary-soft px-2 py-0.5 font-micro text-micro text-rail-blue">
                 Hemat
               </span>
@@ -326,23 +369,26 @@ export default function MenuPage() {
               </span>
               <input
                 type="text"
-                value={budgetPorsi}
-                onChange={(e) => setBudgetPorsi(e.target.value)}
+                inputMode="numeric"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                onBlur={(e) => simpanBudget(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                 className="h-11 w-full rounded-xl bg-surface-soft pl-11 pr-4 font-h4 text-h4 text-text-primary shadow-inner transition-all focus:bg-surface focus:outline-none focus:ring-2 focus:ring-rail-blue/40"
               />
               <span className="absolute right-3 font-caption text-caption text-text-secondary">
-                / porsi
+                / hari
               </span>
             </div>
             {/* Quick Budget Chips */}
             <div className="mt-1 grid grid-cols-4 gap-1.5">
-              {["8.000", "12.000", "15.000", "20.000"].map((n) => (
+              {["20.000", "30.000", "40.000", "50.000"].map((n) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setBudgetPorsi(n)}
+                  onClick={() => simpanBudget(n)}
                   className={`rounded-lg px-1.5 py-1 text-center font-micro text-micro transition-colors ${
-                    budgetPorsi === n
+                    String(profile.budget) === n.replace(".", "")
                       ? "bg-primary-container font-bold text-on-primary shadow-sm"
                       : "bg-surface-soft text-text-secondary hover:bg-pill-active-bg hover:text-primary-container"
                   }`}
@@ -363,7 +409,7 @@ export default function MenuPage() {
                 <button
                   key={w}
                   type="button"
-                  onClick={() => setWaktuMakan(w)}
+                  onClick={() => setWaktuMakan(waktuMakan === w ? null : w)}
                   className={`rounded-lg py-2 text-center transition-all ${
                     waktuMakan === w
                       ? "bg-rail-blue font-label-prominent text-label-prominent text-white shadow-sm"
@@ -463,45 +509,23 @@ export default function MenuPage() {
               Fasilitas Alat di Kost
             </label>
             <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={filter === "Rice Cooker"}
-                onClick={() => pakaiFilter("Rice Cooker")}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-caption text-caption ${filter === "Rice Cooker" ? chipOn : chipOff}`}
-              >
-                <span className="material-symbols-outlined text-[16px]">
-                  soup_kitchen
-                </span>{" "}
-                Rice Cooker
-              </button>
-              <button
-                type="button"
-                aria-pressed={filter === "Kompor"}
-                onClick={() => pakaiFilter("Kompor")}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-caption text-caption ${filter === "Kompor" ? chipOn : chipOff}`}
-              >
-                <span className="material-symbols-outlined text-[16px]">
-                  mode_heat
-                </span>{" "}
-                Kompor 1 Tungku
-              </button>
-              {[
-                ["fryer", "air_freshener", "Air Fryer"],
-                ["warteg", "storefront", "Warteg / Tanpa Masak"],
-              ].map(([k, ic, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={!!prefUI[k]}
-                  onClick={() => togglePref(k)}
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-caption text-caption ${prefUI[k] ? chipOn : chipOff}`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    {ic}
-                  </span>{" "}
-                  {label}
-                </button>
-              ))}
+              {ALAT_OPTIONS.map((a) => {
+                const aktif = (profile.alat || []).includes(a);
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={aktif}
+                    onClick={() => toggleAlat(a)}
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-caption text-caption ${aktif ? chipOn : chipOff}`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">
+                      {ALAT_ICON[a]}
+                    </span>{" "}
+                    {a}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -634,18 +658,19 @@ export default function MenuPage() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Sort Dropdown Trigger (tampilan template) */}
-              <div className="relative">
-                <button
-                  type="button"
-                  className="flex h-9 items-center gap-2 rounded-xl bg-surface-soft px-3 font-caption text-caption font-semibold text-text-primary transition-colors hover:bg-pill-active-bg"
+              <label className="flex h-9 items-center gap-2 rounded-xl bg-surface-soft px-3 font-caption text-caption font-semibold text-text-primary">
+                <span className="text-text-secondary">Urutkan:</span>
+                <select
+                  value={urut}
+                  onChange={(e) => setUrut(e.target.value)}
+                  className="cursor-pointer bg-transparent font-semibold focus:outline-none"
                 >
-                  <span className="text-text-secondary">Urutkan:</span>
-                  <span>Paling Hemat &amp; Bernutrisi</span>
-                  <span className="material-symbols-outlined text-[16px] text-text-secondary">
-                    expand_more
-                  </span>
-                </button>
-              </div>
+                  <option value="hemat">Paling Hemat &amp; Bernutrisi</option>
+                  <option value="murah">Termurah</option>
+                  <option value="protein">Protein Tertinggi</option>
+                  <option value="cepat">Tercepat</option>
+                </select>
+              </label>
               {/* Tambah Menu (fitur yang sudah ada) */}
               <button
                 type="button"
@@ -694,6 +719,19 @@ export default function MenuPage() {
                 </span>
                 <span className="text-text-primary">{ai.alasan}</span>
               </div>
+            </div>
+          )}
+
+          {(profile.alat || []).length === 0 && (
+            <div className="flex items-start gap-2.5 rounded-2xl bg-warning-soft p-3.5 font-caption text-caption text-text-primary">
+              <span className="material-symbols-outlined mt-0.5 text-[18px] text-warning">
+                warning
+              </span>
+              <span>
+                Alat masak belum dipilih, jadi hanya menu tanpa masak yang
+                muncul. Aktifkan Rice Cooker / Kompor di "Fasilitas Alat di
+                Kost", lalu klik Acak Ulang.
+              </span>
             </div>
           )}
 
@@ -1187,7 +1225,7 @@ export default function MenuPage() {
             <div className="mt-4 rounded-xl bg-slate-50 p-3.5 flex items-center justify-between">
               <div>
                 <div className="text-xs text-slate-500">
-                  Total Biaya 3 Menu:
+                  Total Biaya {plan.length} Menu:{" "}
                 </div>
                 <div className="text-xl font-extrabold text-brand-dark">
                   {rupiah(total)}
@@ -1219,6 +1257,7 @@ export default function MenuPage() {
               </button>
               <button
                 onClick={() => {
+                  logToday();
                   setModalAIOpen(false);
                   showToast("✓ Rekomendasi AI berhasil diterapkan ke jadwal!");
                 }}

@@ -148,7 +148,7 @@ export default function ChatAI() {
                   <p className="whitespace-pre-wrap">{m.teks}</p>
                   {m.sumber === "ai" && (
                     <div className="mt-1 text-[9px] font-bold text-brand-dark uppercase tracking-wider">
-                      ✓ Dijawab oleh Gemini AI
+                      ✓ Dijawab oleh AI
                     </div>
                   )}
                 </div>

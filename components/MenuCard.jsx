@@ -63,18 +63,22 @@ export default function MenuCard({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-text-primary/70 via-transparent to-transparent" />
 
         {/* Match Badge Top Left (tampilan template; belum ada logika skor kecocokan) */}
-        <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 font-caption text-caption font-bold text-success-accessible shadow-sm">
-          <span className="material-symbols-outlined text-[14px]">
-            verified
-          </span>
-          <span>98% Cocok</span>
-        </div>
+        {adaStok.length > 0 && (
+          <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 font-caption text-caption font-bold text-success-accessible shadow-sm">
+            <span className="material-symbols-outlined text-[14px]">
+              verified
+            </span>
+            <span>
+              {Math.round((adaStok.length / r.bahan.length) * 100)}% Bahan Ada
+            </span>
+          </div>
+        )}
         <div className="absolute right-3 top-3 max-w-[55%] truncate rounded-md bg-surface/90 px-2 py-0.5 font-micro text-micro font-semibold text-primary-container shadow-sm backdrop-blur">
           {kategori(r)}
         </div>
 
         <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 text-white">
-          <div>
+          <div className="whitespace-nowrap">
             <span className="block font-micro text-micro opacity-80">
               Estimasi Biaya{porsi > 1 ? ` (${porsi} porsi)` : ""}:
             </span>
@@ -82,7 +86,7 @@ export default function MenuCard({
               {rupiah(harga)}
             </span>
           </div>
-          <div className="flex items-center gap-2 font-caption text-caption">
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-caption text-caption">
             <span className="flex items-center gap-0.5 rounded-full bg-black/40 px-2 py-0.5">
               <span className="material-symbols-outlined text-[14px]">
                 schedule
